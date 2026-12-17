@@ -318,14 +318,15 @@
           if (canMoveTo(player.x, nextZ)) player.z = nextZ;
         }
 
-        for (const door of doors) {
-          const u = door.userData;
-          const targetAngle = u.open
-            ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2)
-            : 0;
+            for (const door of doors) {
+      const u = door.userData;
+      const targetAngle = u.open
+        ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2)
+        : 0;
 
-          u.angle += (targetAngle - u.angle) * Math.min(1, dt * 7);
-          door.rotation.y = u.angle;
+      u.angle += (targetAngle - u.angle) * Math.min(1, dt * 7);
+      door.rotation.y = u.angle;
+    }
 
           // Ручка движется вместе с дверью, не оставаясь в воздухе.
           const localHandle = new THREE.Vector3(
