@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тюремный коридор — 3D-прототип</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #15191d; font: 15px system-ui, sans-serif; color: #fff; }
+    #game { display: block; width: 100%; height: 100%; }
+    #hud { position: fixed; left: 16px; top: 14px; padding: 10px 13px; background: #101820c9; border: 1px solid #ffffff30; border-radius: 8px; line-height: 1.5; pointer-events: none; }
+    #hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 15px; background: #101820d9; border-radius: 8px; text-align: center; }
+    #start { position: fixed; inset: 0; display: grid; place-items: center; background: #101820c9; }
+    #start button { padding: 13px 20px; font-size: 17px; border: 0; border-radius: 8px; cursor: pointer; }
+    .small { opacity: .8; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">Тюремный корпус<br><span class="small">WASD — движение · мышь — обзор · E — дверь · Esc — пауза</span></div>
+  <div id="hint">Найдите дверь камеры и нажмите E</div>
+  <div id="start"><button>Начать игру</button></div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const canvas = document.querySelector('#game');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9aa9ad);
+    scene.fog = new THREE.Fog(0x9aa9ad, 18, 68);
+
+    const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 1.65, 13);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    scene.add(new THREE.HemisphereLight(0xdce9ed, 0x343b3c, 2.0));
+    const keyLight = new THREE.DirectionalLight(0xffe6bd, 2.2);
+    keyLight.position.set(-5, 10, 4);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+
+    const mats = {
+      floor: new THREE.MeshStandardMaterial({ color: 0x707a7b, roughness: .88 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xc2c4ba, roughness: .92 }),
+      trim: new THREE.MeshStandardMaterial({ color: 0x465257, roughness: .8 }),
+      door: new THREE.MeshStandardMaterial({ color: 0x39464b, roughness: .76 }),
+      metal: new THREE.MeshStandardMaterial({ color: 0x9ca7a5, metalness: .7, roughness: .35 }),
+      light: new THREE.MeshStandardMaterial({ color: 0xffe7a5, emissive: 0xe9c96b, emissiveIntensity: 1.2 })
+    };
+
+    function box(w, h, d, x, y, z, material, cast = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // Long central passage and side walls.
+    box(8, .25, 58, 0, -.13, -10, mats.floor, false);
+    box(.25, 4, 58, -4.1, 1.8, -10, mats.wall);
+    box(.25, 4, 58, 4.1, 1.8, -10, mats.wall);
+    box(8.4, .25, 58, 0, 4, -10, mats.trim, false);
+
+    // Repeated cells on both sides. Door panels can swing open.
+    const doors = [];
+    function addCell(side, z) {
+      const x = side * 6.25;
+      const backX = side * 8.4;
+      box(4.6, .22, 5.2, x, -.02, z, mats.floor, false);
+      box(.2, 3.2, 5.2, backX, 1.5, z, mats.wall);
+      box(4.3, 3.2, .2, side * 6.25, 1.5, z - 2.6, mats.wall);
+      box(4.3, 3.2, .2, side * 6.25, 1.5, z + 2.6, mats.wall);
+      const hingeX = side < 0 ? -4.02 : 4.02;
+      const door = box(.12, 2.8, 1.65, hingeX, 1.4, z, mats.door);
+      door.userData = { open: false, closedZ: z, side, hingeX };
+      doors.push(door);
+
+      // Simple barred window on the cell's outer wall.
+      box(.08, .85, 1.7, backX - side * .14, 2.25, z, mats.metal);
+      for (let i = -2; i <= 2; i++) {
+        box(.08, .9, .06, backX - side * .2, 2.25, z + i * .28, mats.metal);
+      }
+    }
+
+    for (let z = 10; z >= -30; z -= 8) {
+      addCell(-1, z);
+      addCell(1, z);
+    }
+
+    // Cross passages connect the main hall to cell rows.
+    for (const z of [6, -2, -10, -18, -26]) {
+      box(8, .03, .12, 0, .02, z, mats.metal, false);
+    }
+
+    // Ceiling lights.
+    for (let z = 15; z >= -34; z -= 7) {
+      box(1.3, .12, .5, 0, 3.78, z, mats.light, false);
+      const lamp = new THREE.PointLight(0xffe4ad, 24, 10, 2);
+      lamp.position.set(0, 3.5, z);
+      scene.add(lamp);
+    }
+
+    // Far end: a barred security gate.
+    box(3.1, 2.6, .14, 0, 1.3, -38, mats.door);
+    for (let x = -1.35; x <= 1.36; x += .45) {
+      box(.07, 2.6, .12, x, 1.3, -38.08, mats.metal);
+    }
+    box(3.2, .16, .2, 0, 2.6, -38.08, mats.metal);
+
+    // A basic guard desk at the entrance.
+    box(2.4, .9, 1.2, 0, .45, 17, mats.trim);
+    box(2.5, .08, 1.3, 0, .94, 17, mats.metal);
+
+    const keys = new Set();
+    let yaw = 0, pitch = 0, locked = false;
+    const player = { x: 0, z: 13, speed: 5.3 };
+    const start = document.querySelector('#start');
+    const hint = document.querySelector('#hint');
+
+    function begin() { canvas.requestPointerLock(); }
+    document.querySelector('#start button').addEventListener('click', begin);
+    document.addEventListener('pointerlockchange', () => {
+      locked = document.pointerLockElement === canvas;
+      start.style.display = locked ? 'none' : 'grid';
+    });
+    document.addEventListener('mousemove', e => {
+      if (!locked) return;
+      yaw -= e.movementX * .0022;
+      pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.15, 1.15);
+    });
+    document.addEventListener('keydown', e => {
+      keys.add(e.code);
+      if (e.code === 'KeyE') toggleNearestDoor();
+    });
+    document.addEventListener('keyup', e => keys.delete(e.code));
+
+    function toggleNearestDoor() {
+      let nearest = null, dist = 2.5;
+      for (const d of doors) {
+        const dx = player.x - d.userData.hingeX;
+        const dz = player.z - d.userData.closedZ;
+        const n = Math.hypot(dx, dz);
+        if (n < dist) { dist = n; nearest = d; }
+      }
+      if (!nearest) {
+        hint.textContent = 'Подойдите ближе к двери камеры и нажмите E';
+        return;
+      }
+      nearest.userData.open = !nearest.userData.open;
+      hint.textContent = nearest.userData.open ? 'Дверь камеры открыта' : 'Дверь камеры закрыта';
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), .04);
+
+      if (locked) {
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const move = new THREE.Vector3();
+        if (keys.has('KeyW')) move.add(forward);
+        if (keys.has('KeyS')) move.sub(forward);
+        if (keys.has('KeyD')) move.add(right);
+        if (keys.has('KeyA')) move.sub(right);
+        if (move.lengthSq()) move.normalize().multiplyScalar(player.speed * dt);
+        player.x += move.x;
+        player.z += move.z;
+        player.x = THREE.MathUtils.clamp(player.x, -3.55, 3.55);
+        player.z = THREE.MathUtils.clamp(player.z, -36, 18);
+
+        // Animate doors around their hinges.
+        for (const d of doors) {
+          const openAngle = d.userData.side < 0 ? -Math.PI / 2 : Math.PI / 2;
+          const target = d.userData.open ? openAngle : 0;
+          d.rotation.y += (target - d.rotation.y) * Math.min(1, dt * 7);
+          const offset = d.userData.open ? d.userData.side * .78 : 0;
+          d.position.z += (d.userData.closedZ + offset - d.position.z) * Math.min(1, dt * 7);
+        }
+      }
+
+      camera.position.set(player.x, 1.65, player.z);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
