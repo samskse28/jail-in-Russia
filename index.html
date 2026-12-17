@@ -68,7 +68,7 @@
       })
     };
 
-    function box(w, h, d, x, y, z, material, cast = true) {
+    function makeBox(w, h, d, x, y, z, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
       mesh.position.set(x, y, z);
       mesh.castShadow = cast;
@@ -77,7 +77,7 @@
     }
 
     function addStaticBox(w, h, d, x, y, z, material, cast = true) {
-      const mesh = box(w, h, d, x, y, z, material, cast);
+      const mesh = makeBox(w, h, d, x, y, z, material, cast);
       scene.add(mesh);
       return mesh;
     }
@@ -94,86 +94,81 @@
     const openingHalf = openingWidth / 2;
 
     function addCell(side, z) {
-  const roomWidth = 4.6;
-  const roomDepth = 7.4;
-  const centerX = side * 6.35;
-  const backX = side * 8.65;
-  const wallX = side * corridorWallX;
+      const roomWidth = 4.6;
+      const roomDepth = 7.4;
+      const centerX = side * 6.35;
+      const backX = side * 8.65;
+      const wallX = side * corridorWallX;
 
-  // Пол камеры и три стены; входная сторона обращена к коридору.
-  addStaticBox(roomWidth, .2, roomDepth, centerX, -.03, z, M.roomFloor, false);
-  addStaticBox(.22, 3.2, roomDepth, backX, 1.5, z, M.wall);
-  addStaticBox(roomWidth, 3.2, .22, centerX, 1.5, z - roomDepth / 2, M.wall);
-  addStaticBox(roomWidth, 3.2, .22, centerX, 1.5, z + roomDepth / 2, M.wall);
+      // Пол камеры и стены.
+      addStaticBox(roomWidth, .2, roomDepth, centerX, -.03, z, M.roomFloor, false);
+      addStaticBox(.22, 3.2, roomDepth, backX, 1.5, z, M.wall);
+      addStaticBox(roomWidth, 3.2, .22, centerX, 1.5, z - roomDepth / 2, M.wall);
+      addStaticBox(roomWidth, 3.2, .22, centerX, 1.5, z + roomDepth / 2, M.wall);
 
-  // Стена коридора с проёмом в центре.
-  const segmentLength = (9 - openingWidth) / 2;
-  const segmentCenterOffset = (9 + openingWidth) / 4;
-  addStaticBox(.24, 3.2, segmentLength, wallX, 1.5, z - segmentCenterOffset, M.wall);
-  addStaticBox(.24, 3.2, segmentLength, wallX, 1.5, z + segmentCenterOffset, M.wall);
-  addStaticBox(.24, .45, openingWidth, wallX, 3.0, z, M.wall);
+      // Стена коридора с проёмом под дверь.
+      const segmentLength = (9 - openingWidth) / 2;
+      const segmentCenterOffset = (9 + openingWidth) / 4;
+      addStaticBox(.24, 3.2, segmentLength, wallX, 1.5, z - segmentCenterOffset, M.wall);
+      addStaticBox(.24, 3.2, segmentLength, wallX, 1.5, z + segmentCenterOffset, M.wall);
+      addStaticBox(.24, .45, openingWidth, wallX, 3.0, z, M.wall);
 
-  // Простая обстановка внутри камеры.
-  const bedX = side * 7.15;
-  const bedZ = z - 1.55;
-  addStaticBox(1.45, .38, 2.45, bedX, .19, bedZ, M.bedBase);
-  addStaticBox(1.36, .12, 2.32, bedX, .44, bedZ, M.mattress);
-  addStaticBox(1.34, .1, .9, bedX, .51, bedZ + .42, M.blanket);
-  addStaticBox(1.25, .16, .43, bedX, .58, bedZ - .92, M.mattress);
+      // Обстановка внутри камеры.
+      const bedX = side * 7.15;
+      const bedZ = z - 1.55;
+      addStaticBox(1.45, .38, 2.45, bedX, .19, bedZ, M.bedBase);
+      addStaticBox(1.36, .12, 2.32, bedX, .44, bedZ, M.mattress);
+      addStaticBox(1.34, .1, .9, bedX, .51, bedZ + .42, M.blanket);
+      addStaticBox(1.25, .16, .43, bedX, .58, bedZ - .92, M.mattress);
 
-  const deskX = side * 5.55;
-  const deskZ = z + 1.45;
-  addStaticBox(1.2, .12, .72, deskX, .92, deskZ, M.desk);
-  addStaticBox(1.08, .68, .58, deskX, .52, deskZ, M.desk);
-  addStaticBox(.45, .42, .45, deskX, .21, z + 2.35, M.door);
+      const deskX = side * 5.55;
+      const deskZ = z + 1.45;
+      addStaticBox(1.2, .12, .72, deskX, .92, deskZ, M.desk);
+      addStaticBox(1.08, .68, .58, deskX, .52, deskZ, M.desk);
+      addStaticBox(.45, .42, .45, deskX, .21, z + 2.35, M.door);
 
-  const wcX = side * 7.55;
-  const wcZ = z + 2.45;
-  addStaticBox(.8, .45, .7, wcX, .23, wcZ, M.toilet);
-  addStaticBox(.7, .16, .62, wcX, .54, wcZ, M.toilet);
+      const wcX = side * 7.55;
+      const wcZ = z + 2.45;
+      addStaticBox(.8, .45, .7, wcX, .23, wcZ, M.toilet);
+      addStaticBox(.7, .16, .62, wcX, .54, wcZ, M.toilet);
 
-  // Окно с решёткой на внешней стене камеры.
-  addStaticBox(.08, .78, 1.45, backX - side * .14, 2.35, z - 2.25, M.metal);
-  for (let i = -2; i <= 2; i++) {
-    addStaticBox(.08, .85, .055, backX - side * .2, 2.35, z - 2.25 + i * .23, M.metal);
-  }
+      // Решётка на внешнем окне.
+      addStaticBox(.08, .78, 1.45, backX - side * .14, 2.35, z - 2.25, M.metal);
+      for (let i = -2; i <= 2; i++) {
+        addStaticBox(.08, .85, .055, backX - side * .2, 2.35, z - 2.25 + i * .23, M.metal);
+      }
 
-  // Дверь лежит в плоскости боковой стены; петля на краю проёма.
-  const door = new THREE.Group();
-  door.position.set(wallX, 0, z);
-  scene.add(door);
+      // Дверь находится в плоскости боковой стены. Локальная ось Z — ширина полотна.
+      const door = new THREE.Group();
+      door.position.set(wallX, 0, z);
+      scene.add(door);
 
-  const hingeZ = -openingHalf;
-  const leaf = box(.14, 2.65, openingWidth, 0, 1.33, hingeZ + openingHalf, M.door);
-  leaf.position.z = openingHalf;
-  door.add(leaf);
+      // Петля размещена у ближнего ко входу края проёма.
+      const hingeZ = -side * openingHalf;
+      const leaf = makeBox(.14, 2.65, openingWidth, 0, 1.33, side * openingHalf, M.door);
+      leaf.position.z = side * openingHalf;
+      door.add(leaf);
 
-  // Усиленные вертикальные планки на полотне.
-  door.add(box(.08, 2.58, .12, -side * .1, 1.33, .12, M.metal));
-  door.add(box(.08, 2.58, .12, -side * .1, 1.33, openingWidth - .12, M.metal));
+      // Металлические полосы на полотне.
+      door.add(makeBox(.08, 2.58, .12, -side * .1, 1.33, side * .12, M.metal));
+      door.add(makeBox(.08, 2.58, .12, -side * .1, 1.33, side * (openingWidth - .12), M.metal));
+      door.add(makeBox(.08, .12, 1.55, -side * .1, 2.55, side * openingHalf, M.metal));
+      door.add(makeBox(.08, .12, 1.55, -side * .1, .11, side * openingHalf, M.metal));
 
-  // Окошко и вертикальные прутья на обращённой к коридору стороне.
-  door.add(box(.07, .72, .9, -side * .12, 2.02, openingHalf, M.trim));
-  for (const offset of [-.28, -.09, .10, .28]) {
-    door.add(box(.09, .62, .06, -side * .17, 2.02, openingHalf + offset, M.metal));
-  }
+      // Смотровое окошко с решёткой на стороне коридора.
+      door.add(makeBox(.07, .72, .9, -side * .13, 2.02, side * openingHalf, M.trim));
+      for (const offset of [-.28, -.09, .10, .28]) {
+        door.add(makeBox(.09, .62, .06, -side * .18, 2.02, side * (openingHalf + offset), M.metal));
+      }
 
-  // Ручка и защёлка.
-  door.add(box(.12, .16, .22, -side * .16, 1.35, openingWidth - .38, M.metal));
-  door.add(box(.1, .24, .08, -side * .2, 1.28, openingWidth - .32, M.metal));
+      // Защёлка и ручка.
+      door.add(makeBox(.12, .16, .22, -side * .17, 1.35, side * (openingWidth - .38), M.metal));
+      door.add(makeBox(.1, .24, .08, -side * .22, 1.28, side * (openingWidth - .32), M.metal));
 
-  door.userData = {
-    side,
-    z,
-    wallX,
-    open: false,
-    angle: 0,
-    hingeZ
-  };
-
-  doors.push(door);
-  cells.push({ side, z });
-}
+      door.userData = { side, z, wallX, open: false, angle: 0, hingeZ };
+      doors.push(door);
+      cells.push({ side, z });
+    }
 
     for (const z of cellZs) {
       addCell(-1, z);
@@ -217,11 +212,7 @@
     document.addEventListener('mousemove', event => {
       if (!locked) return;
       yaw -= event.movementX * .0022;
-      pitch = THREE.MathUtils.clamp(
-        pitch - event.movementY * .002,
-        -1.15,
-        1.15
-      );
+      pitch = THREE.MathUtils.clamp(pitch - event.movementY * .002, -1.15, 1.15);
     });
 
     document.addEventListener('keydown', event => {
@@ -260,29 +251,29 @@
         const u = door.userData;
         return u.side === side &&
           u.open &&
-          Math.abs(z - u.z) < .78 &&
-          Math.abs(x - u.wallX) < .65;
+          Math.abs(z - u.z) < .82 &&
+          Math.abs(x - u.wallX) < .7;
       });
     }
 
     function canMoveTo(x, z) {
-      // Основной коридор.
+      // Движение по коридору.
       if (Math.abs(x) <= 3.85) return z > -41.5 && z < 18.5;
 
-      // Проверка движения внутрь камеры через её дверной проём.
+      // Вне коридора можно двигаться только внутри камеры и через её дверь.
       for (const cell of cells) {
         const onCellSide = cell.side < 0 ? x < -3.85 : x > 3.85;
-        if (!onCellSide || Math.abs(z - cell.z) > 3.65) continue;
+        if (!onCellSide || Math.abs(z - cell.z) > 3.6) continue;
 
-        const outerX = x * cell.side;
-        if (outerX < 4.0 || outerX > 8.35) return false;
+        const distanceFromCenter = x * cell.side;
+        if (distanceFromCenter < 3.85 || distanceFromCenter > 8.35) return false;
 
-        // Войти из коридора можно только через открытую дверь.
-        if (Math.abs(x) < 4.35 && !isOpenDoorway(x, z, cell.side)) return false;
+        // Игрок пересекает плоскость стены только через открытый дверной проём.
+        if (distanceFromCenter < 4.45 &&
+            !isOpenDoorway(x, z, cell.side)) return false;
 
         return true;
       }
-
       return false;
     }
 
@@ -306,15 +297,15 @@
           move.normalize().multiplyScalar(player.speed * dt);
           const nextX = player.x + move.x;
           const nextZ = player.z + move.z;
-
           if (canMoveTo(nextX, player.z)) player.x = nextX;
           if (canMoveTo(player.x, nextZ)) player.z = nextZ;
         }
 
+        // Дверь поворачивается вокруг петли и складывается вдоль боковой стены.
         for (const door of doors) {
           const u = door.userData;
           const targetAngle = u.open
-            ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2)
+            ? (u.side < 0 ? Math.PI / 2 : -Math.PI / 2)
             : 0;
 
           u.angle += (targetAngle - u.angle) * Math.min(1, dt * 7);
