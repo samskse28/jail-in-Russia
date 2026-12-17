@@ -26,7 +26,7 @@
     const canvas = document.querySelector('#game');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9aa9ad);
-    scene.fog = new THREE.Fog(0x9aa9ad, 27, 85);
+    scene.fog = new THREE.Fog(0x9aa9ad, 30, 90);
 
     const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 120);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -35,37 +35,40 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.15;
 
     scene.add(new THREE.HemisphereLight(0xdce9ed, 0x343b3c, 1.8));
+
     const keyLight = new THREE.DirectionalLight(0xffe6bd, 2);
     keyLight.position.set(-5, 10, 4);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const material = (color, roughness = .85, metalness = 0) =>
+    const makeMaterial = (color, roughness = .85, metalness = 0) =>
       new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
     const M = {
-      floor: material(0x707a7b),
-      roomFloor: material(0x858782),
-      wall: material(0xc2c4ba),
-      endWall: material(0xa6aca7),
-      ceiling: material(0x343b3d),
-      door: material(0x39464b),
-      metal: material(0x9ca7a5, .35, .65),
-      bedBase: material(0x4c5758),
-      mattress: material(0xb9bbae),
-      blanket: material(0x687d80),
-      desk: material(0x765f49),
-      toilet: material(0xd4d8d1, .32),
+      floor: makeMaterial(0x707a7b),
+      roomFloor: makeMaterial(0x898c84),
+      wall: makeMaterial(0xc2c4ba),
+      endWall: makeMaterial(0xa6aca7),
+      ceiling: makeMaterial(0x343b3d),
+      door: makeMaterial(0x39464b),
+      metal: makeMaterial(0x9ca7a5, .35, .65),
+      bedBase: makeMaterial(0x4c5758),
+      mattress: makeMaterial(0xb9bbae),
+      blanket: makeMaterial(0x687d80),
+      desk: makeMaterial(0x765f49),
+      toilet: makeMaterial(0xd4d8d1, .32),
       lamp: new THREE.MeshStandardMaterial({
-        color: 0xffe7a5, emissive: 0xe9c96b, emissiveIntensity: 1.1
+        color: 0xffe7a5,
+        emissive: 0xe9c96b,
+        emissiveIntensity: 1.1
       })
     };
 
-    function box(w, h, d, x, y, z, mat, cast = true) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    function box(w, h, d, x, y, z, material, cast = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
       mesh.position.set(x, y, z);
       mesh.castShadow = cast;
       mesh.receiveShadow = true;
@@ -73,81 +76,91 @@
       return mesh;
     }
 
-    // Main corridor.
+    // Коридор: западная и восточная стены собраны сегментами,
+    // чтобы в каждом сегменте был реальный дверной проём.
     box(8, .25, 62, 0, -.13, -10, M.floor, false);
-    box(.25, 4, 62, -4.1, 1.8, -10, M.wall);
-    box(.25, 4, 62, 4.1, 1.8, -10, M.wall);
     box(8.4, .25, 62, 0, 4, -10, M.ceiling, false);
 
     const doors = [];
     const cells = [];
+    const cellZs = [10, 1, -8, -17, -26];
 
     function addCell(side, z) {
-      const cx = side * 6.35;
+      const roomWidth = 4.6;
+      const roomDepth = 7.4;
+      const centerX = side * 6.35;
       const backX = side * 8.65;
-      const roomW = 4.5;
-      const roomD = 7.2;
+      const wallX = side * 4.05;
+      const openingWidth = 1.8;
+      const openingHalf = openingWidth / 2;
 
-      // Room interior: open side faces the corridor, with a doorway in the partition.
-      box(roomW, .2, roomD, cx, -.03, z, M.roomFloor, false);
-      box(.2, 3.2, roomD, backX, 1.5, z, M.wall);
-      box(roomW, 3.2, .2, cx, 1.5, z - roomD / 2, M.wall);
-      box(roomW, 3.2, .2, cx, 1.5, z + roomD / 2, M.wall);
+      // Пол камеры и три стены. Передняя стена заменяется боковыми простенками.
+      box(roomWidth, .2, roomDepth, centerX, -.03, z, M.roomFloor, false);
+      box(.22, 3.2, roomDepth, backX, 1.5, z, M.wall);
+      box(roomWidth, 3.2, .22, centerX, 1.5, z - roomDepth / 2, M.wall);
+      box(roomWidth, 3.2, .22, centerX, 1.5, z + roomDepth / 2, M.wall);
 
-      const wallX = side * 4.1;
-      const halfDoor = .9;
-      const gap = 1.8;
+      // Стена коридора по бокам от дверного проёма.
+      const segmentLength = (9 - openingWidth) / 2;
+      const segmentCenterOffset = (9 + openingWidth) / 4;
+      box(.24, 3.2, segmentLength, wallX, 1.5, z - segmentCenterOffset, M.wall);
+      box(.24, 3.2, segmentLength, wallX, 1.5, z + segmentCenterOffset, M.wall);
+      box(.24, .45, openingWidth, wallX, 3.0, z, M.wall);
 
-      // Two wall sections leave a real, walkable doorway.
-      box(.22, 3.2, (roomD - gap) / 2, wallX, 1.5, z - (roomD + gap) / 4, M.wall);
-      box(.22, 3.2, (roomD - gap) / 2, wallX, 1.5, z + (roomD + gap) / 4, M.wall);
-      box(.22, .45, gap, wallX, 3.0, z, M.wall);
-
-      // Bed against the outside wall.
+      // Кровать, матрас и одеяло.
       const bedX = side * 7.15;
-      const bedZ = z - 1.65;
-      box(1.45, .42, 2.45, bedX, .21, bedZ, M.bedBase);
-      box(1.36, .12, 2.32, bedX, .48, bedZ, M.mattress);
-      box(1.34, .1, .85, bedX, .56, bedZ + .45, M.blanket);
-      box(1.25, .16, .43, bedX, .62, bedZ - .92, M.mattress);
+      const bedZ = z - 1.55;
+      box(1.45, .38, 2.45, bedX, .19, bedZ, M.bedBase);
+      box(1.36, .12, 2.32, bedX, .44, bedZ, M.mattress);
+      box(1.34, .1, .9, bedX, .51, bedZ + .42, M.blanket);
+      box(1.25, .16, .43, bedX, .58, bedZ - .92, M.mattress);
 
-      // Desk and stool in the back half of the cell.
+      // Стол и табурет.
       const deskX = side * 5.55;
       const deskZ = z + 1.45;
       box(1.2, .12, .72, deskX, .92, deskZ, M.desk);
       box(1.08, .68, .58, deskX, .52, deskZ, M.desk);
       box(.45, .42, .45, deskX, .21, z + 2.35, M.door);
 
-      // Compact washroom fixtures in the far corner.
+      // Санузел в дальнем углу камеры.
       const wcX = side * 7.55;
-      const wcZ = z + 2.55;
-      box(.8, .47, .7, wcX, .24, wcZ, M.toilet);
-      box(.7, .16, .62, wcX, .56, wcZ, M.toilet);
+      const wcZ = z + 2.45;
+      box(.8, .45, .7, wcX, .23, wcZ, M.toilet);
+      box(.7, .16, .62, wcX, .54, wcZ, M.toilet);
 
-      // Barred window on the outer wall.
+      // Зарешеченное окно во внешней стене.
       box(.08, .78, 1.45, backX - side * .14, 2.35, z - 2.25, M.metal);
       for (let i = -2; i <= 2; i++) {
         box(.08, .85, .055, backX - side * .2, 2.35, z - 2.25 + i * .23, M.metal);
       }
 
-      // Door panel rotates around a hinge placed at one jamb.
-      const hingeX = side < 0 ? -4.0 : 4.0;
-      const door = box(.1, 2.65, 1.7, hingeX, 1.33, z - side * halfDoor / 2, M.door);
-      door.userData = { side, z, hingeX, open: false, angle: 0 };
+      // Дверь расположена поперёк прохода и вращается вокруг вертикальной оси.
+      const door = box(.1, 2.65, openingWidth, wallX, 1.33, z, M.door);
+      door.userData = {
+        side, z, wallX,
+        open: false,
+        angle: 0,
+        hingeOffset: side * openingHalf
+      };
+
+      // Переносим геометрию двери так, чтобы её край стал петлёй.
+      door.geometry.translate(-door.userData.hingeOffset, 0, 0);
       doors.push(door);
 
-      // A small metal handle.
-      box(.08, .12, .08, hingeX - side * .08, 1.35, z - side * .35, M.metal);
-      cells.push({ side, z, cx });
+      // Ручка у свободного края двери.
+      const handle = box(.08, .12, .08, wallX - side * .08, 1.35, z - side * .55, M.metal);
+      door.userData.handle = handle;
+
+      cells.push({ side, z });
     }
 
-    // Three cells per side, each with a separate doorway from the corridor.
-    for (const z of [10, 1, -8]) {
+    // Стены коридора с проёмами и комнаты по обе стороны.
+    for (const z of cellZs) {
       addCell(-1, z);
       addCell(1, z);
     }
 
-    // Lights above the corridor.
+    // Освещение коридора.
     for (let z = 16; z >= -36; z -= 7) {
       box(1.25, .1, .48, 0, 3.78, z, M.lamp, false);
       const light = new THREE.PointLight(0xffe4ad, 18, 11, 2);
@@ -155,7 +168,7 @@
       scene.add(light);
     }
 
-    // End gate and entrance desk.
+    // Решётчатая дверь в дальнем конце и стойка на входе.
     box(3.1, 2.6, .14, 0, 1.3, -42, M.door);
     for (let x = -1.35; x <= 1.36; x += .45) {
       box(.07, 2.6, .12, x, 1.3, -42.08, M.metal);
@@ -163,90 +176,141 @@
     box(2.4, .9, 1.2, 0, .45, 17, M.door);
     box(2.5, .08, 1.3, 0, .94, 17, M.metal);
 
-    const player = { x: 0, z: 13, radius: .28, speed: 5.2 };
+    const player = { x: 0, z: 13, speed: 5.2 };
     const keys = new Set();
     const start = document.querySelector('#start');
     const hint = document.querySelector('#hint');
-    let yaw = 0, pitch = 0, locked = false;
 
-    document.querySelector('#start button').addEventListener('click', () => canvas.requestPointerLock());
+    let yaw = 0;
+    let pitch = 0;
+    let locked = false;
+
+    document.querySelector('#start button').addEventListener('click', () => {
+      canvas.requestPointerLock();
+    });
+
     document.addEventListener('pointerlockchange', () => {
       locked = document.pointerLockElement === canvas;
       start.style.display = locked ? 'none' : 'grid';
     });
-    document.addEventListener('mousemove', e => {
+
+    document.addEventListener('mousemove', event => {
       if (!locked) return;
-      yaw -= e.movementX * .0022;
-      pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.15, 1.15);
+      yaw -= event.movementX * .0022;
+      pitch = THREE.MathUtils.clamp(
+        pitch - event.movementY * .002,
+        -1.15,
+        1.15
+      );
     });
-    document.addEventListener('keydown', e => {
-      keys.add(e.code);
-      if (e.code === 'KeyE') useDoor();
+
+    document.addEventListener('keydown', event => {
+      keys.add(event.code);
+      if (event.code === 'KeyE') useDoor();
     });
-    document.addEventListener('keyup', e => keys.delete(e.code));
+
+    document.addEventListener('keyup', event => keys.delete(event.code));
 
     function useDoor() {
-      let chosen = null;
-      let nearest = 2.3;
+      let selected = null;
+      let nearest = 2.4;
+
       for (const door of doors) {
-        const d = Math.hypot(player.x - door.userData.hingeX, player.z - door.userData.z);
-        if (d < nearest) { chosen = door; nearest = d; }
+        const { wallX, z } = door.userData;
+        const distance = Math.hypot(player.x - wallX, player.z - z);
+        if (distance < nearest) {
+          selected = door;
+          nearest = distance;
+        }
       }
-      if (!chosen) {
+
+      if (!selected) {
         hint.textContent = 'Подойдите к двери камеры и нажмите E';
         return;
       }
-      chosen.userData.open = !chosen.userData.open;
-      hint.textContent = chosen.userData.open
-        ? 'Дверь открыта — проходите внутрь'
+
+      selected.userData.open = !selected.userData.open;
+      hint.textContent = selected.userData.open
+        ? 'Дверь открыта — проходите в комнату'
         : 'Дверь камеры закрыта';
     }
 
+    function isOpenDoorway(x, z, side) {
+      return doors.some(door => {
+        const u = door.userData;
+        return u.side === side && u.open &&
+          Math.abs(z - u.z) < .78 &&
+          Math.abs(x - u.wallX) < .55;
+      });
+    }
+
     function canMoveTo(x, z) {
-      // Corridor boundary.
-      if (Math.abs(x) < 3.75) {
-        return z > -41.2 && z < 18.5;
+      // Коридор.
+      if (Math.abs(x) <= 3.85) return z > -41.5 && z < 18.5;
+
+      // В камеры можно войти только через открытый проём.
+      for (const cell of cells) {
+        const onCorrectSide = cell.side < 0 ? x < -3.85 : x > 3.85;
+        if (!onCorrectSide || Math.abs(z - cell.z) > 3.65) continue;
+
+        if (isOpenDoorway(x, z, cell.side)) {
+          return Math.abs(x) < 8.35;
+        }
+
+        // В пределах комнаты разрешено ходить, но не сквозь стены и в соседние камеры.
+        const outerX = x * cell.side;
+        return outerX >= 4.15 && outerX <= 8.35;
       }
 
-      // Allow entry only through a cell's open doorway.
-      for (const c of cells) {
-        const inCellSide = c.side < 0 ? x < -4.0 : x > 4.0;
-        if (!inCellSide || Math.abs(z - c.z) > 3.55) continue;
-        const door = doors.find(d => d.userData.side === c.side && d.userData.z === c.z);
-        const doorwayOpen = door?.userData.open && Math.abs(z - c.z) < .78;
-        if (doorwayOpen && Math.abs(x) < 8.35) return true;
-        if (Math.abs(x) < 4.15) return false;
-        return x * c.side < 8.9 && x * c.side > 4.05;
-      }
       return false;
     }
 
     const clock = new THREE.Clock();
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
 
       if (locked) {
-        const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
         const move = new THREE.Vector3();
-        if (keys.has('KeyW')) move.add(fwd);
-        if (keys.has('KeyS')) move.sub(fwd);
+
+        if (keys.has('KeyW')) move.add(forward);
+        if (keys.has('KeyS')) move.sub(forward);
         if (keys.has('KeyD')) move.add(right);
         if (keys.has('KeyA')) move.sub(right);
+
         if (move.lengthSq()) {
           move.normalize().multiplyScalar(player.speed * dt);
-          const nx = player.x + move.x;
-          const nz = player.z + move.z;
-          if (canMoveTo(nx, player.z)) player.x = nx;
-          if (canMoveTo(player.x, nz)) player.z = nz;
+          const nextX = player.x + move.x;
+          const nextZ = player.z + move.z;
+
+          if (canMoveTo(nextX, player.z)) player.x = nextX;
+          if (canMoveTo(player.x, nextZ)) player.z = nextZ;
         }
 
-        for (const d of doors) {
-          const u = d.userData;
-          const target = u.open ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
-          u.angle += (target - u.angle) * Math.min(1, dt * 7);
-          d.rotation.y = u.angle;
+        for (const door of doors) {
+          const u = door.userData;
+          const targetAngle = u.open
+            ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2)
+            : 0;
+
+          u.angle += (targetAngle - u.angle) * Math.min(1, dt * 7);
+          door.rotation.y = u.angle;
+
+          // Ручка движется вместе с дверью, не оставаясь в воздухе.
+          const localHandle = new THREE.Vector3(
+            -u.side * .08,
+            1.35,
+            -u.side * .55
+          );
+          localHandle.applyAxisAngle(new THREE.Vector3(0, 1, 0), u.angle);
+          u.handle.position.set(
+            u.wallX + localHandle.x,
+            localHandle.y,
+            u.z + localHandle.z
+          );
         }
       }
 
@@ -256,6 +320,7 @@
       camera.rotation.x = pitch;
       renderer.render(scene, camera);
     }
+
     animate();
 
     addEventListener('resize', () => {
