@@ -54,6 +54,7 @@
       endWall: makeMaterial(0xa6aca7),
       ceiling: makeMaterial(0x343b3d),
       door: makeMaterial(0x39464b),
+      trim: makeMaterial(0x293337),
       metal: makeMaterial(0x9ca7a5, .35, .65),
       bedBase: makeMaterial(0x4c5758),
       mattress: makeMaterial(0xb9bbae),
@@ -72,137 +73,132 @@
       mesh.position.set(x, y, z);
       mesh.castShadow = cast;
       mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function addStaticBox(w, h, d, x, y, z, material, cast = true) {
+      const mesh = box(w, h, d, x, y, z, material, cast);
       scene.add(mesh);
       return mesh;
     }
 
-    // Коридор: западная и восточная стены собраны сегментами,
-    // чтобы в каждом сегменте был реальный дверной проём.
-    box(8, .25, 62, 0, -.13, -10, M.floor, false);
-    box(8.4, .25, 62, 0, 4, -10, M.ceiling, false);
+    // Коридор.
+    addStaticBox(8, .25, 62, 0, -.13, -10, M.floor, false);
+    addStaticBox(8.4, .25, 62, 0, 4, -10, M.ceiling, false);
 
     const doors = [];
     const cells = [];
     const cellZs = [10, 1, -8, -17, -26];
+    const corridorWallX = 4.05;
+    const openingWidth = 1.8;
+    const openingHalf = openingWidth / 2;
 
     function addCell(side, z) {
       const roomWidth = 4.6;
       const roomDepth = 7.4;
       const centerX = side * 6.35;
       const backX = side * 8.65;
-      const wallX = side * 4.05;
-      const openingWidth = 1.8;
-      const openingHalf = openingWidth / 2;
+      const wallX = side * corridorWallX;
 
-      // Пол камеры и три стены. Передняя стена заменяется боковыми простенками.
-      box(roomWidth, .2, roomDepth, centerX, -.03, z, M.roomFloor, false);
-      box(.22, 3.2, roomDepth, backX, 1.5, z, M.wall);
-      box(roomWidth, 3.2, .22, centerX, 1.5, z - roomDepth / 2, M.wall);
-      box(roomWidth, 3.2, .22, centerX, 1.5, z + roomDepth / 2, M.wall);
+      // Пол и задняя/боковые стены комнаты; перед остаётся входом.
+      addStaticBox(roomWidth, .2, roomDepth, centerX, -.03, z, M.roomFloor, false);
+      addStaticBox(.22, 3.2, roomDepth, backX, 1.5, z, M.wall);
+      addStaticBox(roomWidth, 3.2, .22, centerX, 1.5, z - roomDepth / 2, M.wall);
+      addStaticBox(roomWidth, 3.2, .22, centerX, 1.5, z + roomDepth / 2, M.wall);
 
-      // Стена коридора по бокам от дверного проёма.
+      // Стена коридора с проёмом под дверь.
       const segmentLength = (9 - openingWidth) / 2;
       const segmentCenterOffset = (9 + openingWidth) / 4;
-      box(.24, 3.2, segmentLength, wallX, 1.5, z - segmentCenterOffset, M.wall);
-      box(.24, 3.2, segmentLength, wallX, 1.5, z + segmentCenterOffset, M.wall);
-      box(.24, .45, openingWidth, wallX, 3.0, z, M.wall);
+      addStaticBox(.24, 3.2, segmentLength, wallX, 1.5, z - segmentCenterOffset, M.wall);
+      addStaticBox(.24, 3.2, segmentLength, wallX, 1.5, z + segmentCenterOffset, M.wall);
+      addStaticBox(.24, .45, openingWidth, wallX, 3.0, z, M.wall);
 
       // Кровать, матрас и одеяло.
       const bedX = side * 7.15;
       const bedZ = z - 1.55;
-      box(1.45, .38, 2.45, bedX, .19, bedZ, M.bedBase);
-      box(1.36, .12, 2.32, bedX, .44, bedZ, M.mattress);
-      box(1.34, .1, .9, bedX, .51, bedZ + .42, M.blanket);
-      box(1.25, .16, .43, bedX, .58, bedZ - .92, M.mattress);
+      addStaticBox(1.45, .38, 2.45, bedX, .19, bedZ, M.bedBase);
+      addStaticBox(1.36, .12, 2.32, bedX, .44, bedZ, M.mattress);
+      addStaticBox(1.34, .1, .9, bedX, .51, bedZ + .42, M.blanket);
+      addStaticBox(1.25, .16, .43, bedX, .58, bedZ - .92, M.mattress);
 
       // Стол и табурет.
       const deskX = side * 5.55;
       const deskZ = z + 1.45;
-      box(1.2, .12, .72, deskX, .92, deskZ, M.desk);
-      box(1.08, .68, .58, deskX, .52, deskZ, M.desk);
-      box(.45, .42, .45, deskX, .21, z + 2.35, M.door);
+      addStaticBox(1.2, .12, .72, deskX, .92, deskZ, M.desk);
+      addStaticBox(1.08, .68, .58, deskX, .52, deskZ, M.desk);
+      addStaticBox(.45, .42, .45, deskX, .21, z + 2.35, M.door);
 
-      // Санузел в дальнем углу камеры.
+      // Санузел.
       const wcX = side * 7.55;
       const wcZ = z + 2.45;
-      box(.8, .45, .7, wcX, .23, wcZ, M.toilet);
-      box(.7, .16, .62, wcX, .54, wcZ, M.toilet);
+      addStaticBox(.8, .45, .7, wcX, .23, wcZ, M.toilet);
+      addStaticBox(.7, .16, .62, wcX, .54, wcZ, M.toilet);
 
       // Зарешеченное окно во внешней стене.
-      box(.08, .78, 1.45, backX - side * .14, 2.35, z - 2.25, M.metal);
+      addStaticBox(.08, .78, 1.45, backX - side * .14, 2.35, z - 2.25, M.metal);
       for (let i = -2; i <= 2; i++) {
-        box(.08, .85, .055, backX - side * .2, 2.35, z - 2.25 + i * .23, M.metal);
+        addStaticBox(.08, .85, .055, backX - side * .2, 2.35, z - 2.25 + i * .23, M.metal);
       }
 
-        // Тюремная дверь: металлическое полотно с решётчатым смотровым окном.
-  const door = new THREE.Group();
-  door.position.set(wallX, 0, z);
-  scene.add(door);
+      // Дверная группа: все детали заданы в локальных координатах группы.
+      const door = new THREE.Group();
+      door.position.set(wallX, 0, z);
+      scene.add(door);
 
-  // Петля находится у края проёма.
-  const hingeOffset = side * openingWidth / 2;
-  const panel = box(.14, 2.65, openingWidth, -hingeOffset, 1.33, 0, M.door);
-  const details = [];
+      // Полотно с металлической рамой и решётчатым смотровым окошком.
+      const panel = box(.14, 2.65, openingWidth, -side * openingHalf, 1.33, 0, M.door);
+      door.add(panel);
 
-  // Усиленные металлические полосы по краям двери.
-  details.push(box(.08, 2.58, .12, -hingeOffset, 1.33, -side * .78, M.metal));
-  details.push(box(.08, 2.58, .12, -hingeOffset, 1.33, side * .78, M.metal));
-  details.push(box(.08, .12, 1.55, -hingeOffset, 2.55, 0, M.metal));
-  details.push(box(.08, .12, 1.55, -hingeOffset, .11, 0, M.metal));
+      const details = [
+        box(.08, 2.58, .12, -side * openingHalf, 1.33, -side * .78, M.metal),
+        box(.08, 2.58, .12, -side * openingHalf, 1.33, side * .78, M.metal),
+        box(.08, .12, 1.55, -side * openingHalf, 2.55, 0, M.metal),
+        box(.08, .12, 1.55, -side * openingHalf, .11, 0, M.metal),
 
-  // Маленькое смотровое окошко и вертикальные прутья.
-  details.push(box(.07, .72, .9, -hingeOffset - side * .09, 2.02, 0, M.trim));
-  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, -.28, M.metal));
-  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, -.09, M.metal));
-  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, .10, M.metal));
-  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, .28, M.metal));
+        box(.08, .72, .9, -side * openingHalf - side * .09, 2.02, 0, M.trim),
+        box(.09, .62, .06, -side * openingHalf - side * .15, 2.02, -.28, M.metal),
+        box(.09, .62, .06, -side * openingHalf - side * .15, 2.02, -.09, M.metal),
+        box(.09, .62, .06, -side * openingHalf - side * .15, 2.02, .10, M.metal),
+        box(.09, .62, .06, -side * openingHalf - side * .15, 2.02, .28, M.metal),
 
-  // Защёлка и ручка со стороны коридора.
-  details.push(box(.12, .16, .22, -hingeOffset - side * .12, 1.35, side * .48, M.metal));
-  details.push(box(.1, .24, .08, -hingeOffset - side * .18, 1.28, side * .55, M.metal));
+        box(.12, .16, .22, -side * openingHalf - side * .12, 1.35, side * .48, M.metal),
+        box(.1, .24, .08, -side * openingHalf - side * .18, 1.28, side * .55, M.metal)
+      ];
 
-  // Переподчиняем дверное полотно и детали группе, чтобы они вращались как одна дверь.
-  const worldParts = [panel, ...details];
-  for (const part of worldParts) {
-    scene.remove(part);
-    part.position.x += wallX;
-    part.position.z += z;
-    door.add(part);
-    part.position.x -= wallX;
-    part.position.z -= z;
-  }
+      for (const part of details) door.add(part);
 
-  door.userData = {
-    side,
-    z,
-    wallX,
-    open: false,
-    angle: 0,
-    hingeOffset
-  };
-  doors.push(door);
+      door.userData = {
+        side,
+        z,
+        wallX,
+        open: false,
+        angle: 0
+      };
 
-    // Стены коридора с проёмами и комнаты по обе стороны.
+      doors.push(door);
+      cells.push({ side, z });
+    }
+
     for (const z of cellZs) {
       addCell(-1, z);
       addCell(1, z);
     }
 
-    // Освещение коридора.
+    // Светильники.
     for (let z = 16; z >= -36; z -= 7) {
-      box(1.25, .1, .48, 0, 3.78, z, M.lamp, false);
+      addStaticBox(1.25, .1, .48, 0, 3.78, z, M.lamp, false);
       const light = new THREE.PointLight(0xffe4ad, 18, 11, 2);
       light.position.set(0, 3.45, z);
       scene.add(light);
     }
 
-    // Решётчатая дверь в дальнем конце и стойка на входе.
-    box(3.1, 2.6, .14, 0, 1.3, -42, M.door);
+    // Решётка в дальнем конце и стойка на входе.
+    addStaticBox(3.1, 2.6, .14, 0, 1.3, -42, M.door);
     for (let x = -1.35; x <= 1.36; x += .45) {
-      box(.07, 2.6, .12, x, 1.3, -42.08, M.metal);
+      addStaticBox(.07, 2.6, .12, x, 1.3, -42.08, M.metal);
     }
-    box(2.4, .9, 1.2, 0, .45, 17, M.door);
-    box(2.5, .08, 1.3, 0, .94, 17, M.metal);
+    addStaticBox(2.4, .9, 1.2, 0, .45, 17, M.door);
+    addStaticBox(2.5, .08, 1.3, 0, .94, 17, M.metal);
 
     const player = { x: 0, z: 13, speed: 5.2 };
     const keys = new Set();
@@ -266,28 +262,29 @@
     function isOpenDoorway(x, z, side) {
       return doors.some(door => {
         const u = door.userData;
-        return u.side === side && u.open &&
+        return u.side === side &&
+          u.open &&
           Math.abs(z - u.z) < .78 &&
-          Math.abs(x - u.wallX) < .55;
+          Math.abs(x - u.wallX) < .65;
       });
     }
 
     function canMoveTo(x, z) {
-      // Коридор.
+      // Основной коридор.
       if (Math.abs(x) <= 3.85) return z > -41.5 && z < 18.5;
 
-      // В камеры можно войти только через открытый проём.
+      // Проверка движения внутрь камеры через её дверной проём.
       for (const cell of cells) {
-        const onCorrectSide = cell.side < 0 ? x < -3.85 : x > 3.85;
-        if (!onCorrectSide || Math.abs(z - cell.z) > 3.65) continue;
+        const onCellSide = cell.side < 0 ? x < -3.85 : x > 3.85;
+        if (!onCellSide || Math.abs(z - cell.z) > 3.65) continue;
 
-        if (isOpenDoorway(x, z, cell.side)) {
-          return Math.abs(x) < 8.35;
-        }
-
-        // В пределах комнаты разрешено ходить, но не сквозь стены и в соседние камеры.
         const outerX = x * cell.side;
-        return outerX >= 4.15 && outerX <= 8.35;
+        if (outerX < 4.0 || outerX > 8.35) return false;
+
+        // Войти из коридора можно только через открытую дверь.
+        if (Math.abs(x) < 4.35 && !isOpenDoorway(x, z, cell.side)) return false;
+
+        return true;
       }
 
       return false;
@@ -318,28 +315,14 @@
           if (canMoveTo(player.x, nextZ)) player.z = nextZ;
         }
 
-            for (const door of doors) {
-      const u = door.userData;
-      const targetAngle = u.open
-        ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2)
-        : 0;
+        for (const door of doors) {
+          const u = door.userData;
+          const targetAngle = u.open
+            ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2)
+            : 0;
 
-      u.angle += (targetAngle - u.angle) * Math.min(1, dt * 7);
-      door.rotation.y = u.angle;
-    }
-
-          // Ручка движется вместе с дверью, не оставаясь в воздухе.
-          const localHandle = new THREE.Vector3(
-            -u.side * .08,
-            1.35,
-            -u.side * .55
-          );
-          localHandle.applyAxisAngle(new THREE.Vector3(0, 1, 0), u.angle);
-          u.handle.position.set(
-            u.wallX + localHandle.x,
-            localHandle.y,
-            u.z + localHandle.z
-          );
+          u.angle += (targetAngle - u.angle) * Math.min(1, dt * 7);
+          door.rotation.y = u.angle;
         }
       }
 
