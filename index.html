@@ -3,21 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюремный коридор — 3D-прототип</title>
+  <title>Тюремный корпус — 3D</title>
   <style>
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #15191d; font: 15px system-ui, sans-serif; color: #fff; }
-    #game { display: block; width: 100%; height: 100%; }
-    #hud { position: fixed; left: 16px; top: 14px; padding: 10px 13px; background: #101820c9; border: 1px solid #ffffff30; border-radius: 8px; line-height: 1.5; pointer-events: none; }
-    #hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 15px; background: #101820d9; border-radius: 8px; text-align: center; }
-    #start { position: fixed; inset: 0; display: grid; place-items: center; background: #101820c9; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #171b1d; color: white; font: 15px system-ui, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #hud, #hint { position: fixed; background: #101820d9; border: 1px solid #ffffff30; border-radius: 9px; }
+    #hud { top: 14px; left: 16px; padding: 10px 14px; line-height: 1.5; pointer-events: none; }
+    #hint { left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 15px; text-align: center; }
+    #start { position: fixed; inset: 0; display: grid; place-items: center; background: #101820bf; }
     #start button { padding: 13px 20px; font-size: 17px; border: 0; border-radius: 8px; cursor: pointer; }
     .small { opacity: .8; font-size: 13px; }
   </style>
 </head>
 <body>
   <canvas id="game"></canvas>
-  <div id="hud">Тюремный корпус<br><span class="small">WASD — движение · мышь — обзор · E — дверь · Esc — пауза</span></div>
-  <div id="hint">Найдите дверь камеры и нажмите E</div>
+  <div id="hud">Тюремный корпус<br><span class="small">WASD — движение · мышь — обзор · E — открыть/закрыть · Esc — пауза</span></div>
+  <div id="hint">Подойдите к двери и нажмите E</div>
   <div id="start"><button>Начать игру</button></div>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -25,104 +26,118 @@
     const canvas = document.querySelector('#game');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9aa9ad);
-    scene.fog = new THREE.Fog(0x9aa9ad, 18, 68);
+    scene.fog = new THREE.Fog(0x9aa9ad, 24, 75);
 
     const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(0, 1.65, 13);
-
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.12;
 
-    scene.add(new THREE.HemisphereLight(0xdce9ed, 0x343b3c, 2.0));
-    const keyLight = new THREE.DirectionalLight(0xffe6bd, 2.2);
-    keyLight.position.set(-5, 10, 4);
-    keyLight.castShadow = true;
-    scene.add(keyLight);
+    scene.add(new THREE.HemisphereLight(0xdce9ed, 0x343b3c, 1.9));
+    const sun = new THREE.DirectionalLight(0xffe6bd, 2.1);
+    sun.position.set(-5, 10, 4);
+    sun.castShadow = true;
+    scene.add(sun);
 
-    const mats = {
-      floor: new THREE.MeshStandardMaterial({ color: 0x707a7b, roughness: .88 }),
-      wall: new THREE.MeshStandardMaterial({ color: 0xc2c4ba, roughness: .92 }),
-      trim: new THREE.MeshStandardMaterial({ color: 0x465257, roughness: .8 }),
-      door: new THREE.MeshStandardMaterial({ color: 0x39464b, roughness: .76 }),
-      metal: new THREE.MeshStandardMaterial({ color: 0x9ca7a5, metalness: .7, roughness: .35 }),
-      light: new THREE.MeshStandardMaterial({ color: 0xffe7a5, emissive: 0xe9c96b, emissiveIntensity: 1.2 })
+    const mat = (color, roughness = .85, metalness = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+    const M = {
+      floor: mat(0x707a7b), wall: mat(0xc2c4ba), ceiling: mat(0x343b3d),
+      trim: mat(0x465257), door: mat(0x39464b), metal: mat(0x9ca7a5, .35, .65),
+      bed: mat(0x6a7779), mattress: mat(0xb7b9ac), blanket: mat(0x64777a),
+      desk: mat(0x725d49), toilet: mat(0xd5d8d1, .32),
+      lamp: new THREE.MeshStandardMaterial({ color: 0xffe7a5, emissive: 0xe9c96b, emissiveIntensity: 1.1 })
     };
 
     function box(w, h, d, x, y, z, material, cast = true) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = cast;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-      return mesh;
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      o.position.set(x, y, z);
+      o.castShadow = cast;
+      o.receiveShadow = true;
+      scene.add(o);
+      return o;
     }
 
-    // Long central passage and side walls.
-    box(8, .25, 58, 0, -.13, -10, mats.floor, false);
-    box(.25, 4, 58, -4.1, 1.8, -10, mats.wall);
-    box(.25, 4, 58, 4.1, 1.8, -10, mats.wall);
-    box(8.4, .25, 58, 0, 4, -10, mats.trim, false);
+    // Main corridor.
+    box(8, .25, 58, 0, -.13, -10, M.floor, false);
+    box(.25, 4, 58, -4.1, 1.8, -10, M.wall);
+    box(.25, 4, 58, 4.1, 1.8, -10, M.wall);
+    box(8.4, .25, 58, 0, 4, -10, M.ceiling, false);
 
-    // Repeated cells on both sides. Door panels can swing open.
     const doors = [];
+    const cellZs = [10, 2, -6, -14, -22, -30];
+
     function addCell(side, z) {
-      const x = side * 6.25;
-      const backX = side * 8.4;
-      box(4.6, .22, 5.2, x, -.02, z, mats.floor, false);
-      box(.2, 3.2, 5.2, backX, 1.5, z, mats.wall);
-      box(4.3, 3.2, .2, side * 6.25, 1.5, z - 2.6, mats.wall);
-      box(4.3, 3.2, .2, side * 6.25, 1.5, z + 2.6, mats.wall);
-      const hingeX = side < 0 ? -4.02 : 4.02;
-      const door = box(.12, 2.8, 1.65, hingeX, 1.4, z, mats.door);
-      door.userData = { open: false, closedZ: z, side, hingeX };
+      const centerX = side * 6.35;
+      const backX = side * 8.65;
+      const roomWidth = 4.35;
+      const roomDepth = 7.65;
+
+      // Room floor and enclosing walls, leaving an opening toward the corridor.
+      box(roomWidth, .22, roomDepth, centerX, -.02, z, M.floor, false);
+      box(.2, 3.2, roomDepth, backX, 1.5, z, M.wall);
+      box(roomWidth, 3.2, .2, centerX, 1.5, z - roomDepth / 2, M.wall);
+      box(roomWidth, 3.2, .2, centerX, 1.5, z + roomDepth / 2, M.wall);
+
+      // Cell furniture: bed, desk, stool, and compact washroom corner.
+      const innerX = side * 5.65;
+      box(1.35, .48, 2.55, innerX, .26, z - 1.55, M.bed);
+      box(1.28, .12, 2.38, innerX, .55, z - 1.55, M.mattress);
+      box(1.25, .10, .72, innerX, .64, z - 2.36, M.blanket);
+      box(1.25, .22, .42, innerX, .72, z - 2.57, M.mattress);
+
+      box(1.2, .12, .72, innerX, .95, z + 1.0, M.desk);
+      box(1.06, .62, .58, innerX, .59, z + 1.0, M.desk);
+      box(.45, .45, .45, innerX, .25, z + 2.0, M.trim);
+
+      box(.8, .55, .7, side * 7.45, .27, z + 2.65, M.toilet);
+      box(.72, .18, .64, side * 7.45, .62, z + 2.65, M.toilet);
+
+      // Small barred exterior window.
+      box(.08, .85, 1.5, backX - side * .14, 2.35, z - 2.3, M.metal);
+      for (let i = -2; i <= 2; i++) {
+        box(.08, .9, .06, backX - side * .2, 2.35, z - 2.3 + i * .24, M.metal);
+      }
+
+      // Hinged door: the panel is attached to one side of the opening.
+      const hingeX = side < 0 ? -4.03 : 4.03;
+      const door = box(.12, 2.8, 1.55, hingeX, 1.4, z, M.door);
+      door.userData = { open: false, side, hingeX, z, closedX: hingeX, closedZ: z };
       doors.push(door);
 
-      // Simple barred window on the cell's outer wall.
-      box(.08, .85, 1.7, backX - side * .14, 2.25, z, mats.metal);
-      for (let i = -2; i <= 2; i++) {
-        box(.08, .9, .06, backX - side * .2, 2.25, z + i * .28, mats.metal);
-      }
+      // Narrow upper inspection slit.
+      box(.08, .22, .65, hingeX - side * .02, 2.28, z, M.metal);
     }
 
-    for (let z = 10; z >= -30; z -= 8) {
+    for (const z of cellZs) {
       addCell(-1, z);
       addCell(1, z);
     }
 
-    // Cross passages connect the main hall to cell rows.
-    for (const z of [6, -2, -10, -18, -26]) {
-      box(8, .03, .12, 0, .02, z, mats.metal, false);
-    }
-
-    // Ceiling lights.
+    // Corridor ceiling lights.
     for (let z = 15; z >= -34; z -= 7) {
-      box(1.3, .12, .5, 0, 3.78, z, mats.light, false);
-      const lamp = new THREE.PointLight(0xffe4ad, 24, 10, 2);
-      lamp.position.set(0, 3.5, z);
-      scene.add(lamp);
+      box(1.25, .1, .48, 0, 3.78, z, M.lamp, false);
+      const light = new THREE.PointLight(0xffe4ad, 19, 10, 2);
+      light.position.set(0, 3.45, z);
+      scene.add(light);
     }
 
-    // Far end: a barred security gate.
-    box(3.1, 2.6, .14, 0, 1.3, -38, mats.door);
-    for (let x = -1.35; x <= 1.36; x += .45) {
-      box(.07, 2.6, .12, x, 1.3, -38.08, mats.metal);
-    }
-    box(3.2, .16, .2, 0, 2.6, -38.08, mats.metal);
+    // End gate and entrance desk.
+    box(3.1, 2.6, .14, 0, 1.3, -39, M.door);
+    for (let x = -1.35; x <= 1.36; x += .45) box(.07, 2.6, .12, x, 1.3, -39.08, M.metal);
+    box(2.4, .9, 1.2, 0, .45, 17, M.trim);
+    box(2.5, .08, 1.3, 0, .94, 17, M.metal);
 
-    // A basic guard desk at the entrance.
-    box(2.4, .9, 1.2, 0, .45, 17, mats.trim);
-    box(2.5, .08, 1.3, 0, .94, 17, mats.metal);
-
+    const player = { x: 0, z: 13, speed: 5.2 };
     const keys = new Set();
-    let yaw = 0, pitch = 0, locked = false;
-    const player = { x: 0, z: 13, speed: 5.3 };
     const start = document.querySelector('#start');
     const hint = document.querySelector('#hint');
+    let yaw = 0, pitch = 0, locked = false;
 
     function begin() { canvas.requestPointerLock(); }
     document.querySelector('#start button').addEventListener('click', begin);
@@ -137,24 +152,23 @@
     });
     document.addEventListener('keydown', e => {
       keys.add(e.code);
-      if (e.code === 'KeyE') toggleNearestDoor();
+      if (e.code === 'KeyE') useDoor();
     });
     document.addEventListener('keyup', e => keys.delete(e.code));
 
-    function toggleNearestDoor() {
-      let nearest = null, dist = 2.5;
+    function useDoor() {
+      let target = null;
+      let best = 2.4;
       for (const d of doors) {
-        const dx = player.x - d.userData.hingeX;
-        const dz = player.z - d.userData.closedZ;
-        const n = Math.hypot(dx, dz);
-        if (n < dist) { dist = n; nearest = d; }
+        const distance = Math.hypot(player.x - d.userData.hingeX, player.z - d.userData.z);
+        if (distance < best) { best = distance; target = d; }
       }
-      if (!nearest) {
+      if (!target) {
         hint.textContent = 'Подойдите ближе к двери камеры и нажмите E';
         return;
       }
-      nearest.userData.open = !nearest.userData.open;
-      hint.textContent = nearest.userData.open ? 'Дверь камеры открыта' : 'Дверь камеры закрыта';
+      target.userData.open = !target.userData.open;
+      hint.textContent = target.userData.open ? 'Дверь открыта — войдите в камеру' : 'Дверь камеры закрыта';
     }
 
     const clock = new THREE.Clock();
@@ -174,15 +188,14 @@
         player.x += move.x;
         player.z += move.z;
         player.x = THREE.MathUtils.clamp(player.x, -3.55, 3.55);
-        player.z = THREE.MathUtils.clamp(player.z, -36, 18);
+        player.z = THREE.MathUtils.clamp(player.z, -37, 18);
 
-        // Animate doors around their hinges.
         for (const d of doors) {
-          const openAngle = d.userData.side < 0 ? -Math.PI / 2 : Math.PI / 2;
-          const target = d.userData.open ? openAngle : 0;
-          d.rotation.y += (target - d.rotation.y) * Math.min(1, dt * 7);
-          const offset = d.userData.open ? d.userData.side * .78 : 0;
-          d.position.z += (d.userData.closedZ + offset - d.position.z) * Math.min(1, dt * 7);
+          const u = d.userData;
+          const angle = u.open ? (u.side < 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
+          d.rotation.y += (angle - d.rotation.y) * Math.min(1, dt * 7);
+          const targetZ = u.open ? u.z + u.side * .72 : u.closedZ;
+          d.position.z += (targetZ - d.position.z) * Math.min(1, dt * 7);
         }
       }
 
