@@ -134,25 +134,53 @@
         box(.08, .85, .055, backX - side * .2, 2.35, z - 2.25 + i * .23, M.metal);
       }
 
-      // Дверь расположена поперёк прохода и вращается вокруг вертикальной оси.
-      const door = box(.1, 2.65, openingWidth, wallX, 1.33, z, M.door);
-      door.userData = {
-        side, z, wallX,
-        open: false,
-        angle: 0,
-        hingeOffset: side * openingHalf
-      };
+        // Тюремная дверь: металлическое полотно с решётчатым смотровым окном.
+  const door = new THREE.Group();
+  door.position.set(wallX, 0, z);
+  scene.add(door);
 
-      // Переносим геометрию двери так, чтобы её край стал петлёй.
-      door.geometry.translate(-door.userData.hingeOffset, 0, 0);
-      doors.push(door);
+  // Петля находится у края проёма.
+  const hingeOffset = side * openingWidth / 2;
+  const panel = box(.14, 2.65, openingWidth, -hingeOffset, 1.33, 0, M.door);
+  const details = [];
 
-      // Ручка у свободного края двери.
-      const handle = box(.08, .12, .08, wallX - side * .08, 1.35, z - side * .55, M.metal);
-      door.userData.handle = handle;
+  // Усиленные металлические полосы по краям двери.
+  details.push(box(.08, 2.58, .12, -hingeOffset, 1.33, -side * .78, M.metal));
+  details.push(box(.08, 2.58, .12, -hingeOffset, 1.33, side * .78, M.metal));
+  details.push(box(.08, .12, 1.55, -hingeOffset, 2.55, 0, M.metal));
+  details.push(box(.08, .12, 1.55, -hingeOffset, .11, 0, M.metal));
 
-      cells.push({ side, z });
-    }
+  // Маленькое смотровое окошко и вертикальные прутья.
+  details.push(box(.07, .72, .9, -hingeOffset - side * .09, 2.02, 0, M.trim));
+  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, -.28, M.metal));
+  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, -.09, M.metal));
+  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, .10, M.metal));
+  details.push(box(.07, .62, .06, -hingeOffset - side * .14, 2.02, .28, M.metal));
+
+  // Защёлка и ручка со стороны коридора.
+  details.push(box(.12, .16, .22, -hingeOffset - side * .12, 1.35, side * .48, M.metal));
+  details.push(box(.1, .24, .08, -hingeOffset - side * .18, 1.28, side * .55, M.metal));
+
+  // Переподчиняем дверное полотно и детали группе, чтобы они вращались как одна дверь.
+  const worldParts = [panel, ...details];
+  for (const part of worldParts) {
+    scene.remove(part);
+    part.position.x += wallX;
+    part.position.z += z;
+    door.add(part);
+    part.position.x -= wallX;
+    part.position.z -= z;
+  }
+
+  door.userData = {
+    side,
+    z,
+    wallX,
+    open: false,
+    angle: 0,
+    hingeOffset
+  };
+  doors.push(door);
 
     // Стены коридора с проёмами и комнаты по обе стороны.
     for (const z of cellZs) {
